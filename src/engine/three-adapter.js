@@ -13,7 +13,7 @@ export function createThreeModel(THREE,generated){
       geometry=new THREE.ExtrudeGeometry(shape,{depth:p.thickness,bevelEnabled:false});
       geometry.rotateX(-Math.PI/2);geometry.translate(0,p.y-p.thickness,0);
     }
-    const material=new THREE.MeshStandardMaterial({color:palette[p.material],roughness:.8,transparent:p.material==='glass',opacity:p.material==='glass'?.35:1,side:THREE.DoubleSide});
+    const material=new THREE.MeshStandardMaterial({color:p.color??palette[p.material],roughness:.8,transparent:p.material==='glass',opacity:p.material==='glass'?.35:1,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(geometry,material);mesh.name=p.id;mesh.userData.material=p.material;
     if(p.type==='box'){mesh.position.set(...p.center);mesh.rotation.y=p.rotation;}
     group.add(mesh);

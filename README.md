@@ -2,6 +2,12 @@
 
 Parametric home geometry engine and interactive viewer. All bundled floorplans and furniture are synthetic fixtures, not real properties.
 
+## Viewer shortcuts
+
+- In Vista, use Vista de fachada, hide furniture or make the roof translucent. Planta hides the roof automatically.
+- In Muebles, use Enfocar mueble to center the selection. In the courtyard and pitched-roof examples, select Mesa and enable Puesto gaming. The height slider adjusts the desk from 70 to 118 cm. These visual settings stay in this browser per model and are separate from layout JSON.
+- Run `node build.mjs --portable` to create a self-contained `dist/portable.html` with the synthetic models, local libraries and license.
+
 ## Run
 
 Open `index.html` or `dist/index.html`. Keep the `vendor` directory beside `dist` when copying the project. Three.js r128 and OrbitControls are bundled locally with their MIT license, so viewing does not require a CDN or internet access.

@@ -3,3 +3,5 @@ node_modules/
 layout-*.json
 home-capture-*.png
 
+
+dist/portable.html

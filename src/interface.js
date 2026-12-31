@@ -28,7 +28,7 @@ function setupInterface(onTheme){
   const message=document.querySelector('#message');
   new MutationObserver(()=>{clearTimeout(messageTimer);if(message.textContent)messageTimer=setTimeout(()=>{message.textContent='';},6500);}).observe(message,{childList:true,characterData:true,subtree:true});
   return {closePanel,setView(view){
-    for(const name of ['orbit','plan','walk'])document.querySelector('#'+name).setAttribute('aria-pressed',String(view===name));
+    for(const name of ['orbit','plan','walk','front'])document.querySelector('#'+name).setAttribute('aria-pressed',String(view===name));
     document.querySelector('#walkUI').hidden=view!=='walk';
   }};
 }

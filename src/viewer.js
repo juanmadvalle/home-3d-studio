@@ -10,30 +10,82 @@ try{
   const camera=new THREE.PerspectiveCamera(45,1,.05,1000),controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
   scene.add(new THREE.HemisphereLight(0xffffff,0x656565,1));const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(-10,20,10);scene.add(sun);
   let generated,group,showRoof=false,doorsOpen=true,walking=false,player,yaw=0,previous=performance.now();const keysDown=new Set();
+  const deskKey=storageKey(model)+':workstation';
+  let deskHeight=75;
+  try{
+    const saved=Number(localStorage.getItem(deskKey));
+    if(Number.isInteger(saved)&&saved>=70&&saved<=118){
+      deskHeight=saved;$('#gaming').checked=true;
+    }
+  }catch{}
+  const isTable=f=>f?.name==='Mesa'&&f.size[0]>=1.1&&f.size[2]>=.6;
+  function renderModel(){
+    const tables=new Set(model.levels.flatMap(l=>l.furniture||[]).filter(isTable).map(f=>f.id));
+    const primitives=generated.primitives.flatMap(p=>
+      p.material==='furniture'&&tables.has(p.id)&&$('#gaming').checked
+        ?workstationParts(p,deskHeight):[p]);
+    return createThreeModel(THREE,{primitives});
+  }
   function rebuild(){
     generated=generateModel(model);const issues=diagnoseModel(model,generated);if(issues.length)throw Error('Distribución no válida: '+issues[0].code);
     if(group){scene.remove(group);group.children.forEach(m=>{m.geometry.dispose();m.material.dispose();});}
-    group=createThreeModel(THREE,generated);scene.add(group);visibility();
+    group=renderModel();scene.add(group);visibility();
     status.textContent=generated.area.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' m² interiores · modelo sintético';
   }
-  function visibility(){if(group)for(const m of group.children){if(m.userData.material==='roof')m.visible=showRoof;if(m.userData.material==='door')m.visible=!doorsOpen;if(m.userData.material==='wall'){const transparent=$('#walls').checked;m.material.transparent=transparent;m.material.opacity=transparent?.28:1;m.material.depthWrite=!transparent;m.material.needsUpdate=true;}}}
+  function visibility(){if(group)for(const m of group.children){if(m.userData.material==='furniture')m.visible=!$('#hide-items').checked;
+    if(m.userData.material==='roof'){
+      m.visible=showRoof;
+      const translucent=$('#glass-roof').checked;
+      m.material.transparent=translucent;m.material.opacity=translucent?.2:1;
+      m.material.depthWrite=!translucent;m.material.needsUpdate=true;
+    }if(m.userData.material==='door')m.visible=!doorsOpen;if(m.userData.material==='wall'){const transparent=$('#walls').checked;m.material.transparent=transparent;m.material.opacity=transparent?.28:1;m.material.depthWrite=!transparent;m.material.needsUpdate=true;}}}
   // Saved layouts are untrusted. Recover the published model if a saved arrangement is invalid.
   try{rebuild();}catch{model=structuredClone(original);rebuild();notice='Se ha recuperado la distribución original.';}
   const [x,z]=generated.bounds.min,[xx,zz]=generated.bounds.max,cx=(x+xx)/2,cz=(z+zz)/2,span=Math.max(xx-x,zz-z,1);
   function orbit(){walking=false;keysDown.clear();controls.enabled=true;ui.setView('orbit');camera.position.set(cx-span,span*1.5,cz+span*1.5);controls.target.set(cx,0,cz);controls.update();$('#help').textContent='Arrastra para girar · Pellizca o usa la rueda para acercar';}
   orbit();
   $('#roof').onclick=()=>{showRoof=!showRoof;visibility();$('#roof').setAttribute('aria-pressed',String(showRoof));$('#roof').setAttribute('aria-label',showRoof?'Ocultar cubierta':'Mostrar cubierta');};
-  $('#walls').onchange=visibility;
+  $('#walls').onchange=$('#glass-roof').onchange=$('#hide-items').onchange=visibility;
+  $('#front').onclick=()=>{
+    orbit();ui.setView('front');ui.closePanel();
+    if(!showRoof)$('#roof').onclick();
+    const h=Math.max(...generated.primitives.filter(p=>p.material==='wall').map(p=>p.center[1]+p.size[1]/2),3);
+    camera.position.set(cx,h*.62,zz+Math.max(h*1.6,span*1.5/camera.aspect));
+    controls.target.set(cx,h/2,zz);controls.update();
+  };
   $('#doors').onchange=()=>{doorsOpen=$('#doors').checked;visibility();};
-  $('#plan').onclick=()=>{orbit();ui.setView('plan');camera.position.set(cx,span*1.7,cz+.001);controls.target.set(cx,0,cz);controls.update();};
+  $('#plan').onclick=()=>{orbit();if(showRoof)$('#roof').onclick();ui.setView('plan');camera.position.set(cx,span*1.7/Math.min(1,camera.aspect),cz+.001);controls.target.set(cx,0,cz);controls.update();};
   $('#orbit').onclick=orbit;
   $('#home').onclick=orbit;
   const select=$('#model');for(const m of MODELS){const o=document.createElement('option');o.value=m.id;o.textContent=m.name;select.append(o);}select.value=model.id;
   select.onchange=()=>{location.search='?model='+encodeURIComponent(select.value);};
   const furniture=$('#furniture');for(const f of model.levels.flatMap(l=>l.furniture||[])){const o=document.createElement('option');o.value=f.id;o.textContent=f.name;furniture.append(o);}
   function currentFurniture(){return model.levels.flatMap(l=>l.furniture||[]).find(f=>f.id===furniture.value);}
-  function fields(){const f=currentFurniture();if(!f)return;$('#fx').value=f.position[0];$('#fz').value=f.position[2];$('#angle').value=Math.round(f.rotation*180/Math.PI);}
+  function fields(){const f=currentFurniture();
+    $('#desk-controls').hidden=!isTable(f);
+    $('#height').value=deskHeight;$('#height').disabled=!$('#gaming').checked;
+    $('#cm').textContent=deskHeight+' cm';
+    if(!f)return;$('#fx').value=f.position[0];$('#fz').value=f.position[2];$('#angle').value=Math.round(f.rotation*180/Math.PI);}
   furniture.onchange=fields;fields();
+  $('#gaming').onchange=$('#height').oninput=()=>{
+    deskHeight=Number($('#height').value);
+    $('#height').disabled=!$('#gaming').checked;
+    $('#cm').textContent=deskHeight+' cm';
+    try{localStorage.setItem(deskKey,$('#gaming').checked?String(deskHeight):'')}catch{}
+    rebuild();
+  };
+  $('#focus-item').onclick=()=>{
+    const f=currentFurniture();if(!f)return;
+    const p=generated.primitives.find(o=>o.material==='furniture'&&o.id===f.id);
+    orbit();ui.closePanel();
+    if(showRoof)$('#roof').onclick();
+    $('#hide-items').checked=false;visibility();
+    const [a,b,c]=p.center;
+    const desk=isTable(f)&&$('#gaming').checked;
+    const d=Math.max(f.size[0],f.size[2],desk?1.65:1)*1.75/Math.min(camera.aspect,1);
+    camera.position.set(a+Math.sin(f.rotation)*d,b+d*.7,c+Math.cos(f.rotation)*d);
+    controls.target.set(a,desk?b-f.size[1]/2+(deskHeight/100+.5)/2:b,c);controls.update();
+  };
   function persist(){try{localStorage.setItem(storageKey(model),JSON.stringify(snapshotLayout(model)));$('#message').textContent='Distribución guardada para este modelo.';}catch{$('#message').textContent='No se pudo guardar en este navegador. Puedes exportar el archivo.';}}
   $('#edit').onsubmit=e=>{e.preventDefault();const before=structuredClone(model),f=currentFurniture();if(!f)return;
     try{f.position[0]=Number($('#fx').value);f.position[2]=Number($('#fz').value);f.rotation=Number($('#angle').value)*Math.PI/180;rebuild();persist();}
@@ -45,7 +97,7 @@ try{
     try{if(file.size>1000000)throw Error('El archivo supera 1 MB.');model=applyLayout(model,JSON.parse(await file.text()));rebuild();fields();persist();}
     catch(error){model=before;rebuild();$('#message').textContent=error.message;}finally{e.target.value='';}
   };
-  $('#reset').onclick=()=>{model=structuredClone(original);rebuild();fields();persist();orbit();};
+  $('#reset').onclick=()=>{deskHeight=75;$('#gaming').checked=false;try{localStorage.removeItem(deskKey)}catch{}model=structuredClone(original);rebuild();fields();persist();orbit();};
   $('#walk').onclick=()=>{
     if(walking){orbit();return;}const level=model.levels[0];let start;
     // Find a collision-free point without relying on a property-specific spawn coordinate.
